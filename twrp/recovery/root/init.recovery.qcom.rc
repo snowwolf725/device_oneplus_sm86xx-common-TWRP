@@ -44,6 +44,11 @@ service overrideprops /system/bin/overrideprops.sh
 on init
     start boot-hal-1-2
     #start boot-qti
+    # Set up composite USB gadget before adbd/MTP start (TWRP-style).
+    setprop sys.usb.configfs 1
+    setprop sys.usb.config mtp,adb
+    # Match the 120Hz DRM mode selected in minui.
+    setprop ro.recovery.ui.animation_fps 120
 
 on fs
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
@@ -51,9 +56,11 @@ on fs
     write /proc/sys/kernel/firmware_config/force_sysfs_fallback 1
 
 on boot
-    setprop sys.usb.config adb
     start variant-script
     start overrideprops
+    # Start health and vibrator HALs early, matching TWRP boot ordering.
+    start health-hal-2-1
+    start vendor.oplus.vibrator
 
 on property:twrp.modules.loaded=true
     # Mount persist
@@ -66,10 +73,6 @@ on property:twrp.modules.loaded=true
     wait /sys/kernel/boot_adsp/boot
     write /sys/kernel/boot_adsp/boot 1
     wait /sys/class/power_supply/battery
-    #start health-default
-    start health-hal-2-1
-    # disable vibrator for PBRP
-    start vendor.oplus.vibrator
     umount /firmware
 
 on property:twrp.all.users.decrypted=true
